@@ -13,7 +13,7 @@ A standard-library Python desktop maintenance tool for Windows and Linux. Review
 - Adjustable **85–100% whole-window opacity**. This depends on the desktop compositor; it is not native acrylic, blur or per-panel transparency.
 - Reduced-motion toggle, keyboard-focus outlines, Enter/Space activation and Ctrl+K searchable tool launcher.
 - Scrollable sidebar, searchable/sortable multi-select inventories, JSON/CSV export and notification toasts.
-- **31 documented capabilities across 13 workspaces**, listed in Tool library. This includes diagnostics, UI controls and exports—not 31 performance tweaks or an invented 1,000-feature count. Platform-specific inspectors require the corresponding OS tools.
+- **31 documented capabilities across 13 workspaces**, listed in Tool library. This includes diagnostics, UI controls and exports not 31 performance tweaks or an invented 1,000-feature count. Platform-specific inspectors require the corresponding OS tools.
 
 ## Features
 
