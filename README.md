@@ -1,4 +1,4 @@
-# YUKI'S OPTIMIZER
+# YUKI'S OPTIMIZER — Glass Edition 2.1
 
 ## GitHub publishing
 
@@ -6,9 +6,22 @@ See [PUBLISHING.md](PUBLISHING.md) for uploading under your GitHub account, conf
 
 A standard-library Python desktop maintenance tool for Windows and Linux. Review-first, with no background service or automatic system changes.
 
+## Dark animated interface
+
+- Rounded dark cards, purple/cyan accents, eased hover states and clipped click ripples.
+- Animated page transitions and live CPU/memory telemetry cards with a two-minute CPU graph.
+- Adjustable **85–100% whole-window opacity**. This depends on the desktop compositor; it is not native acrylic, blur or per-panel transparency.
+- Reduced-motion toggle, keyboard-focus outlines, Enter/Space activation and Ctrl+K searchable tool launcher.
+- Scrollable sidebar, searchable/sortable multi-select inventories, JSON/CSV export and notification toasts.
+- **31 documented capabilities across 13 workspaces**, listed in Tool library. This includes diagnostics, UI controls and exports—not 31 performance tweaks or an invented 1,000-feature count. Platform-specific inspectors require the corresponding OS tools.
+
 ## Features
 
-- CPU, memory and disk diagnostics.
+- CPU, memory and disk diagnostics, live graphs and detailed system reports.
+- Read-only process, startup, service, network and power-policy inventories.
+- Folder analysis, largest files, file-type breakdown, bounded SHA-256 duplicate analysis and individual file checksums.
+- Session-only before/after resource snapshots, observed deltas, resource-pressure guidance and optional JSON snapshot export.
+- Hardware, storage-device and OS release inspectors. Reports may include local device names or host metadata.
 - Preview old, untouched temporary files; permanently delete only selected files.
 - Revalidate file identity and containment before deletion. Skip symlinks and Linux files owned by other users.
 - List removable Windows Appx applications for the current user, filtering frameworks and a conservative protected-prefix list.
@@ -88,4 +101,15 @@ Not implemented: registry cleanup, service tweaking, startup disabling, browser-
 
 ## Validation status
 
-Unit tests cover cleanup age/ownership rules, symlink exclusion, changed-file checks, path containment, and command quoting. Windows Appx and GUI functionality require testing on Windows; Linux GUI functionality requires a display. Inspect real removal plans before use.
+On the local Linux desktop, **46 unit tests passed**, and a GUI smoke test exercised all 13 pages, ripple/hover effects, launcher, table filtering/sorting, session snapshots, opacity API calls and reduced motion. Unit tests also cover cleanup rules, path/identity checks, settings, bounded hashing, duplicate grouping, CSV formula neutralization, animation geometry and snapshot comparison.
+
+Run the checks yourself:
+
+```sh
+python3 -m unittest -v
+python3 gui_smoke.py  # requires a display; uses fixture telemetry and temporary preferences
+# On a headless Linux host with Xvfb installed:
+xvfb-run -a python3 gui_smoke.py
+```
+
+GitHub Actions is configured for unit tests, GUI smoke tests and PyInstaller builds on Linux and Windows. Configuring a workflow is not evidence that its remote runs passed. Windows behavior, real Appx removal, packaged executables, compositor transparency and subjective visual quality still need platform testing. The smoke test performs no real cleanup or app removal. Inspect real removal plans before use.

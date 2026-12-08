@@ -22,7 +22,7 @@ git push -u origin main
 
 Authenticate through GitHub's normal sign-in flow. Keep passwords and access tokens out of source files and commit messages.
 
-The project is supplied without Git history, author trailers, or an AI contributor entry. GitHub's Contributors view is calculated from commit history and associated email addresses, not from a README list. The commands above attribute your initial commit to the identity you configure. Future contributions and merged commits can change that list.
+These commands attribute commits to the identity you configure. The source does not add an AI contributor entry or co-author trailer. GitHub's Contributors view is calculated from commit history and associated email addresses, not from a README list. Future contributions and merged commits can change that list.
 
 ## Download built applications
 
