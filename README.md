@@ -1,4 +1,4 @@
-# YUKI'S OPTIMIZER — Glass Edition 2.1
+# YUKI'S OPTIMIZER Glass Edition 2.1
 
 ## GitHub publishing
 
