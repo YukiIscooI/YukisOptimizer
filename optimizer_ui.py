@@ -1,4 +1,4 @@
-"""Dark animated Tk interface; no additional runtime dependencies."""
+"""Ember control deck: animated, local-first maintenance interface."""
 import json
 import math
 import os
@@ -14,18 +14,16 @@ import yukis_optimizer as core
 import optimizer_tools as tools
 import optimizer_insights as insights
 from ui_effects import ease_out, mix, ripple_segments, rounded_points
+from deck_widgets import (BG, PANEL, CARD, LINE, TEXT, MUTED, ACCENT, CYAN, DANGER,
+                          FONT, MONO, ReactorBanner, LaunchTile, StorageMap)
+from deck_pages import DeckPages
+from extended_pages import ExtendedPages
+from explorer_pages import ExplorerPages
+from scroll_workspace import ScrollWorkspace
+from filelab_pages import FileLabPages
+import optimizer_extended as extended
+import optimizer_lab as lab
 
-BG = "#090d16"
-PANEL = "#111827"
-CARD = "#172235"
-LINE = "#29374e"
-TEXT = "#edf3ff"
-MUTED = "#9baac2"
-ACCENT = "#ae9bff"
-CYAN = "#69e0df"
-DANGER = "#ff8eaa"
-FONT = "Segoe UI" if platform.system() == "Windows" else "DejaVu Sans"
-MONO = "Consolas" if platform.system() == "Windows" else "DejaVu Sans Mono"
 
 
 class RippleButton(tk.Canvas):
@@ -34,7 +32,9 @@ class RippleButton(tk.Canvas):
         super().__init__(parent, width=width, height=42, bg=PANEL, highlightthickness=0,
                          bd=0, cursor="hand2", takefocus=1)
         self.text, self.command, self.app = text, command, app
-        self.base = "#322b51" if accent else CARD
+        self.base = "#3b251f" if accent else CARD
+        self.navigation = False
+        self.selected = False
         self.ink = DANGER if danger else ACCENT if accent else TEXT
         self.hover = 0.0
         self.target = 0.0
@@ -116,7 +116,7 @@ class RippleButton(tk.Canvas):
         self.delete("all")
         width = max(1, self.winfo_width())
         height = max(1, self.winfo_height())
-        base = mix(self.base, "#3d526d", self.hover * 0.38)
+        base = mix(self.base, "#674334", self.hover * 0.38)
         self.create_polygon(*rounded_points(1, 1, width - 1, height - 1, 11),
                             smooth=True, splinesteps=20, fill=base,
                             outline=ACCENT if self.focused else LINE, width=1)
@@ -127,7 +127,10 @@ class RippleButton(tk.Canvas):
             color = mix(base, ACCENT, (1 - progress) * 0.42)
             for span in ripple_segments(width, height, x, y, radius):
                 self.create_line(*span, fill=color, width=3)
-        self.create_text(width / 2, height / 2, text=self.text, fill=self.ink,
+        if self.navigation and self.selected:
+            self.create_line(4, 12, 4, height - 12, fill=ACCENT, width=3)
+        self.create_text(18 if self.navigation else width / 2, height / 2,
+                         anchor="w" if self.navigation else "center", text=self.text, fill=self.ink,
                          font=(FONT, 10, "bold"))
 
 
@@ -138,6 +141,7 @@ class MetricCard(tk.Canvas):
         self.title, self.app = title, app
         self.value = self.target = 0.0
         self.has_value = False
+        self.history = []
         self.timer = None
         self.bind("<Configure>", lambda e: self.draw())
         self.bind("<Destroy>", self.destroyed)
@@ -154,6 +158,7 @@ class MetricCard(tk.Canvas):
         if value is None:
             return
         self.target = float(value)
+        self.history = (self.history + [self.target])[-30:]
         if not self.has_value or not self.app.settings["animations"]:
             self.value = self.target
         self.has_value = True
@@ -181,15 +186,28 @@ class MetricCard(tk.Canvas):
         w, h = max(2, self.winfo_width()), max(2, self.winfo_height())
         self.create_polygon(*rounded_points(1, 1, w - 1, h - 1, 16), smooth=True,
                             splinesteps=20, fill=CARD, outline=LINE)
-        self.create_text(18, 24, text=self.title, fill=MUTED, anchor="w", font=(FONT, 9, "bold"))
+        tint = CYAN if self.title == "DISK FREE" else ACCENT
+        self.create_text(18, 22, text=self.title, fill=MUTED, anchor="w", font=(MONO, 8, "bold"))
         display = core.human(self.value) if self.title == "DISK FREE" else f"{self.value:.0f}%"
-        self.create_text(18, 62, text=display if self.has_value else "Sampling…", fill=CYAN,
-                         anchor="w", font=(FONT, 24, "bold"))
-        self.create_line(18, h - 20, max(18, w - 18), h - 20, fill=LINE, width=4)
+        self.create_text(18, 63, text=display if self.has_value else "Sampling…", fill=TEXT,
+                         anchor="w", font=(FONT, 27, "bold"))
+        # Real sample history rather than a decorative random chart.
+        if len(self.history) > 1 and w > 245:
+            left, right, top, bottom = w - 100, w - 18, 43, 87
+            low = min(self.history) if self.title == "DISK FREE" else 0
+            high = max(self.history) if self.title == "DISK FREE" else 100
+            span = max(1, high - low)
+            points = []
+            for index, sample in enumerate(self.history):
+                points += [left + index * (right - left) / (len(self.history) - 1),
+                           bottom - (sample - low) / span * (bottom - top)]
+            self.create_line(*points, fill=mix(CARD, tint, 0.18), width=6)
+            self.create_line(*points, fill=tint, width=2)
+        self.create_line(18, h - 18, max(18, w - 18), h - 18, fill=LINE, width=3)
         if self.has_value and self.title != "DISK FREE":
             fraction = max(0, min(1, self.value / 100))
-            self.create_line(18, h - 20, 18 + max(0, w - 36) * fraction, h - 20,
-                             fill=ACCENT if fraction < 0.85 else DANGER, width=4)
+            self.create_line(18, h - 18, 18 + max(0, w - 36) * fraction, h - 18,
+                             fill=tint if fraction < 0.85 else DANGER, width=3)
 
 
 class DataTable(ttk.Frame):
@@ -214,7 +232,7 @@ class DataTable(ttk.Frame):
         for key, heading, width in columns:
             self.tree.heading(key, text=heading, command=lambda k=key: self.sort(k))
             self.tree.column(key, width=width, minwidth=70, stretch=True)
-        self.tree.tag_configure("odd", background="#141e30")
+        self.tree.tag_configure("odd", background="#1c1c1f")
         y = ttk.Scrollbar(frame, orient="vertical", command=self.tree.yview)
         x = ttk.Scrollbar(frame, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=y.set, xscrollcommand=x.set)
@@ -271,7 +289,7 @@ class DataTable(ttk.Frame):
         return [self.rows[i] for i in self.visible_rows()]
 
 
-class App:
+class App(DeckPages, ExtendedPages, ExplorerPages, FileLabPages):
     def __init__(self, root):
         self.root = root
         self.settings = tools.load_settings()
@@ -290,22 +308,43 @@ class App:
         self.toast_timer = None
         self.current = "Dashboard"
         root.title("YUKI'S OPTIMIZER")
-        root.geometry("1260x890")
-        root.minsize(1100, 820)
+        root.geometry(f"{min(1360, max(960, root.winfo_screenwidth() - 80))}x{min(960, max(620, root.winfo_screenheight() - 100))}")
+        root.minsize(960, 620)
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.style()
         self.status = tk.StringVar(value="Ready • no automatic system changes")
         self.setup_shell()
         self.pages = {}
+        self.workspaces = {}
         self.nav_buttons = {}
+        groups = {
+            "Dashboard": "OVERVIEW", "Temp cleanup": "MAINTENANCE",
+            "Processes": "INVESTIGATE", "Workflows": "MEASURE & PLAN",
+            "History": "PERSONAL",
+        }
         for title in ("Dashboard", "Tool library", "Health & snapshots", "Temp cleanup", "Applications",
-                      "Processes", "Startup", "Services", "Storage lab", "Network", "Power", "History", "Settings"):
-            self.pages[title] = ttk.Frame(self.content)
+                      "Processes", "Process trends", "Startup", "Services", "Storage lab", "Sensor deck",
+                      "Volumes", "File lab", "Archive lens", "Connections", "Recent events", "Network", "Power",
+                      "Workflows", "Benchmarks", "Capabilities", "History", "Settings"):
+            if title in groups:
+                tk.Label(self.sidebar, text=groups[title], bg=PANEL, fg=MUTED,
+                         font=(MONO, 8, "bold")).pack(anchor="w", padx=18, pady=(16, 7))
+            workspace = ScrollWorkspace(self.content)
+            self.workspaces[title] = workspace
+            self.pages[title] = workspace.page
             button = self.button(self.sidebar, title, lambda t=title: self.show_page(t), width=190)
-            button.pack(fill="x", padx=14, pady=3)
+            button.navigation = True
+            button.pack(fill="x", padx=14, pady=2)
             self.nav_buttons[title] = button
         self.dashboard_page()
+        self.workflows_page()
+        self.benchmark_page()
+        self.capabilities_page()
+        self.file_lab_page()
+        self.archive_page()
+        self.diagnostics_page()
+        self.process_trends_page()
         self.library_page()
         self.health_page()
         self.cleanup_page()
@@ -362,7 +401,7 @@ class App:
         style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
                         borderwidth=0, rowheight=29)
         style.configure("Treeview.Heading", background=CARD, foreground=MUTED, relief="flat", padding=8)
-        style.map("Treeview", background=[("selected", "#3f3561")], foreground=[("selected", "#ffffff")])
+        style.map("Treeview", background=[("selected", "#51372a")], foreground=[("selected", "#ffffff")])
         style.map("Treeview.Heading", background=[("active", LINE)])
         style.configure("TScrollbar", background=LINE, troughcolor=PANEL, arrowcolor=MUTED, borderwidth=0)
         style.configure("TCheckbutton", background=PANEL, foreground=TEXT)
@@ -375,7 +414,7 @@ class App:
         header.pack(fill="x")
         tk.Label(header, text="YUKI'S OPTIMIZER", bg=BG, fg=TEXT,
                  font=(FONT, 22, "bold")).pack(side="left", padx=24, pady=20)
-        tk.Label(header, text="GLASS EDITION  /  2.1", bg=BG, fg=ACCENT,
+        tk.Label(header, text="CONTROL DECK  /  EMBER 3.0", bg=BG, fg=ACCENT,
                  font=(FONT, 10, "bold")).pack(side="left", padx=10)
         self.button(header, "Search tools  Ctrl+K", self.palette, width=200).pack(side="right", padx=24)
         body = tk.Frame(self.root, bg=BG)
@@ -406,8 +445,8 @@ class App:
                  font=(FONT, 9), anchor="w").pack(side="left", fill="x", expand=True)
         self.progress = ttk.Progressbar(footer, length=160, mode="indeterminate")
         self.progress.pack(side="right")
-        self.toast_frame = tk.Frame(self.root, bg="#292340", highlightbackground=ACCENT, highlightthickness=1)
-        self.toast_label = tk.Label(self.toast_frame, bg="#292340", fg=TEXT,
+        self.toast_frame = tk.Frame(self.root, bg="#31241d", highlightbackground=ACCENT, highlightthickness=1)
+        self.toast_label = tk.Label(self.toast_frame, bg="#31241d", fg=TEXT,
                                     font=(FONT, 10), padx=20, pady=12, wraplength=420)
         self.toast_label.pack()
 
@@ -431,7 +470,7 @@ class App:
     def text_box(self, page):
         frame = ttk.Frame(page)
         frame.pack(fill="both", expand=True, padx=24, pady=(0, 20))
-        text = tk.Text(frame, bg=BG, fg=TEXT, insertbackground=TEXT, selectbackground="#3f3561",
+        text = tk.Text(frame, bg=BG, fg=TEXT, insertbackground=TEXT, selectbackground="#51372a",
                        relief="flat", bd=0, font=(MONO, 10), wrap="word", padx=14, pady=14,
                        highlightthickness=1, highlightbackground=LINE)
         scroll = ttk.Scrollbar(frame, command=text.yview)
@@ -455,7 +494,8 @@ class App:
             page.place_forget()
         self.current = title
         for name, button in self.nav_buttons.items():
-            button.base = "#322b51" if name == title else CARD
+            button.selected = name == title
+            button.base = "#3b251f" if name == title else PANEL
             button.ink = ACCENT if name == title else TEXT
             button.draw()
         page = self.pages[title]
@@ -494,6 +534,11 @@ class App:
                         self.display_metrics(result)
                     else:
                         self.metric_note.set("Metrics temporarily unavailable: " + error[:120])
+                    continue
+                if kind == "workflow_progress":
+                    index, step, state = result
+                    self.workflow_steps.item(str(index), values=(step, state))
+                    self.workflow_state.set(f"{step} / {state.lower()}")
                     continue
                 self.busy = False
                 self.progress.stop()
@@ -589,8 +634,8 @@ class App:
 
     def dashboard_page(self):
         page = self.pages["Dashboard"]
-        self.heading(page, "Your system. Your control.",
-                     "Live telemetry, deliberate maintenance, and local-only reports. Nothing gets removed automatically.")
+        self.reactor = ReactorBanner(page, self)
+        self.reactor.pack(fill="x", padx=24, pady=(20, 14))
         cards = ttk.Frame(page)
         cards.pack(fill="x", padx=24, pady=(0, 10))
         self.metric_cards = {}
@@ -599,11 +644,20 @@ class App:
             card.grid(row=0, column=i, sticky="nsew", padx=(0, 10 if i < 2 else 0))
             cards.columnconfigure(i, weight=1, uniform="metric")
             self.metric_cards[key] = card
-        self.graph = tk.Canvas(page, bg=BG, height=90, highlightthickness=1, highlightbackground=LINE)
+        self.graph = tk.Canvas(page, bg=BG, height=108, highlightthickness=1, highlightbackground=LINE)
         self.graph.pack(fill="x", padx=24, pady=(0, 6))
         self.graph.bind("<Configure>", lambda e: self.draw_graph())
         self.metric_note = tk.StringVar(value="CPU samples arrive every two seconds; first sample establishes a baseline.")
         ttk.Label(page, textvariable=self.metric_note, style="Muted.TLabel").pack(anchor="w", padx=24, pady=(0, 12))
+        quick = ttk.Frame(page)
+        quick.pack(fill="x", padx=24, pady=(0, 12))
+        launches = [("01", "Investigate lag", "Resource pressure, heavy processes and hardware in one trail.", "Run triage →", lambda: self.run_deck_workflow("Performance triage")),
+                    ("02", "Map your storage", "Interactive size map, exact duplicates and folder change tracking.", "Open storage →", lambda: self.show_page("Storage lab")),
+                    ("03", "Measure the change", "CPU and temporary-file I/O probes with a session baseline.", "Open probes →", lambda: self.show_page("Benchmarks"))]
+        for i, args in enumerate(launches):
+            tile = LaunchTile(quick, self, *args, tint=ACCENT if i != 1 else CYAN)
+            tile.grid(row=0, column=i, sticky="nsew", padx=(0, 10 if i < 2 else 0))
+            quick.columnconfigure(i, weight=1, uniform="launch")
         bar = self.toolbar(page)
         self.action(bar, "Refresh diagnostics", self.refresh_report, accent=True, width=190)
         self.action(bar, "Export report", lambda: self.save_text(self.last_report, "system-report"))
@@ -642,7 +696,12 @@ class App:
             points = []
             for i, value in enumerate(self.cpu_history):
                 points += [8 + i * (width - 16) / 59, height - 8 - value * (height - 16) / 100]
+            self.graph.create_polygon(points[0], height - 8, *points, points[-2], height - 8,
+                                      fill="#252d1c", outline="")
+            self.graph.create_line(*points, fill=mix(BG, CYAN, 0.2), width=7)
             self.graph.create_line(*points, fill=CYAN, width=2)
+            x, y = points[-2:]
+            self.graph.create_oval(x - 3, y - 3, x + 3, y + 3, fill=TEXT, outline=CYAN)
         self.graph.create_text(width - 12, 14, text="CPU / 120s", anchor="e", fill=MUTED, font=(FONT, 8))
 
     def refresh_report(self):
@@ -787,6 +846,16 @@ class App:
         bar = self.toolbar(page)
         self.action(bar, "File-type breakdown", self.file_types, width=190)
         self.action(bar, "Inspect selected", lambda: self.inspect(self.storagetable), width=170)
+        bar = self.toolbar(page)
+        self.action(bar, "Save manifest", self.save_folder_manifest, width=155)
+        self.action(bar, "Compare manifest", self.compare_folder_manifest, width=165)
+        self.action(bar, "Folder footprint", self.show_folder_breakdown, width=160)
+        self.storage_view = tk.StringVar(value="All files")
+        picker = ttk.Combobox(bar, textvariable=self.storage_view, values=extended.STORAGE_VIEWS, state="readonly", width=25)
+        picker.pack(side="left", padx=(8, 0))
+        picker.bind("<<ComboboxSelected>>", self.apply_storage_view)
+        self.storage_map = StorageMap(page, self, self.select_storage_tile)
+        self.storage_map.pack(fill="x", padx=24, pady=(0, 12))
         self.storage_summary = tk.StringVar(value="25,000 visited-entry limit • duplicate hashing capped at 512 MiB total I/O")
         ttk.Label(page, textvariable=self.storage_summary, style="Muted.TLabel", wraplength=760).pack(anchor="w", padx=24, pady=(0, 10))
         self.storagetable = DataTable(page, [("size", "Size", 110), ("path", "File path", 660)])
@@ -800,7 +869,9 @@ class App:
             return
         def done(result):
             self.scan_result = result
+            self.storage_view.set("All files")
             self.storagetable.set_rows(result["files"])
+            self.storage_map.set_items(result["files"])
             self.storage_summary.set(f"{len(result['files']):,} files • {core.human(result['bytes'])} • {result['root']}" +
                                      (" • entry limit reached" if result["limited"] else "") + f" • {result['errors']} read errors")
         self.task("Analyzing folder without changing files…", lambda: tools.folder_scan(name), done)
@@ -927,7 +998,7 @@ class App:
         ttk.Label(win, text="Find your workspace", font=(FONT, 16, "bold")).pack(anchor="w", padx=18, pady=18)
         entry = ttk.Entry(win, textvariable=query)
         entry.pack(fill="x", padx=18)
-        listing = tk.Listbox(win, bg=BG, fg=TEXT, selectbackground="#3f3561", selectforeground=TEXT,
+        listing = tk.Listbox(win, bg=BG, fg=TEXT, selectbackground="#51372a", selectforeground=TEXT,
                              font=(FONT, 12), relief="flat", highlightthickness=0, activestyle="none")
         listing.pack(fill="both", expand=True, padx=18, pady=18)
         matches = []
