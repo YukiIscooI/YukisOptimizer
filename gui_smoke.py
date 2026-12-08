@@ -36,6 +36,11 @@ def main():
             for name in app.pages:
                 app.show_page(name)
                 pump()
+                assert app.workspaces[name].winfo_ismapped(), f"Hidden workspace: {name}"
+                assert app.pages[name].winfo_ismapped(), f"Hidden page: {name}"
+                assert app.pages[name].winfo_width() > 100, f"Collapsed page: {name}"
+                assert all(not workspace.winfo_ismapped()
+                           for title, workspace in app.workspaces.items() if title != name)
                 app.nav_buttons[name].set_hover(1)
                 app.nav_buttons[name].focus(True)
                 app.nav_buttons[name].ripple(15, 20)

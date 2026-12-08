@@ -490,16 +490,17 @@ class App(DeckPages, ExtendedPages, ExplorerPages, FileLabPages):
         if self.transition:
             self.root.after_cancel(self.transition)
             self.transition = None
-        for page in self.pages.values():
-            page.place_forget()
+        for workspace in self.workspaces.values():
+            workspace.place_forget()
         self.current = title
         for name, button in self.nav_buttons.items():
             button.selected = name == title
             button.base = "#3b251f" if name == title else PANEL
             button.ink = ACCENT if name == title else TEXT
             button.draw()
-        page = self.pages[title]
+        page = self.workspaces[title]
         page.place(x=0, y=0, relwidth=1, relheight=1)
+        page.after_idle(page.resize)
         if animate and self.settings["animations"]:
             started = time.monotonic()
             def step():
