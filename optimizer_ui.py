@@ -408,7 +408,7 @@ class App:
         self.progress.pack(side="right")
         self.toast_frame = tk.Frame(self.root, bg="#292340", highlightbackground=ACCENT, highlightthickness=1)
         self.toast_label = tk.Label(self.toast_frame, bg="#292340", fg=TEXT,
-                                    font=(FONT, 10), padx=20, pady=12, wraplength=420) 
+                                    font=(FONT, 10), padx=20, pady=12, wraplength=420)
         self.toast_label.pack()
 
     def button(self, parent, text, command, **kwargs):
